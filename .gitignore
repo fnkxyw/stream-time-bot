@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+*.db*
+*.sqlite*
+data/
+stream-time-bot
+*.test
+coverage.*
+.DS_Store
+.idea/
+.vscode/
+
+# Payroll exports and backups
+*.csv
+backups/
