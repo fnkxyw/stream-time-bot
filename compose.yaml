@@ -1,8 +1,14 @@
+name: stream-time-bot
 services:
   bot:
     build: .
     restart: unless-stopped
-    env_file: .env
+    environment:
+      BOT_TOKEN: "${BOT_TOKEN:-}"
+      ADMIN_ID: "${ADMIN_ID:-}"
+      GROUP_ID: "${GROUP_ID:-}"
+      BOT_TZ: "${BOT_TZ:-}"
+      CURRENCY: "${CURRENCY:-}"
     volumes:
       - streams:/data
     read_only: true

@@ -164,11 +164,26 @@ func config(name, fallback string) string {
 }
 
 func run() error {
+	if len(os.Args) == 2 && os.Args[1] == "setup" {
+		return setup(context.Background(), os.Stdout)
+	}
 	token := config("BOT_TOKEN", "")
+	defaultAdmin := "0"
+	if token == "" {
+		c, err := saved(configPath())
+		if os.IsNotExist(err) {
+			return errors.New("сначала запустите мастер настройки или задайте BOT_TOKEN")
+		}
+		if err != nil {
+			return err
+		}
+		token = c.Token
+		defaultAdmin = number(c.Admin)
+	}
 	if token == "" || strings.ContainsAny(token, "/ ?#") {
 		return errors.New("укажи BOT_TOKEN")
 	}
-	admin, err := strconv.ParseInt(config("ADMIN_ID", "0"), 10, 64)
+	admin, err := strconv.ParseInt(config("ADMIN_ID", defaultAdmin), 10, 64)
 	if err != nil || admin < 0 {
 		return errors.New("ADMIN_ID должен быть положительным числом или 0")
 	}
@@ -191,7 +206,7 @@ func run() error {
 	defer db.Close()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	t := telegram{&http.Client{Timeout: 55 * time.Second}, "https://api.telegram.org/bot" + token + "/"}
+	t := api(token)
 	var me user
 	if err = t.call(ctx, "getMe", map[string]any{}, nil, &me); err != nil {
 		return err

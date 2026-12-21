@@ -89,6 +89,8 @@ const adminHelp = `
 /stats — сводка выплат
 /export — ведомость CSV
 /close — закрытие периода
+/connect@ИмяБота — отправить в нужной группе
+/disconnect — отключить группу из лички
 
 К /entries, /stats и /export можно добавить период.`
 
@@ -106,8 +108,33 @@ func (b bot) process(u update) (response, error) {
 		strings.EqualFold(strings.TrimSpace(m.Text), "/groupid@"+b.username) {
 		return say("GROUP_ID=%d", m.Chat.ID), nil
 	}
-	if !private && (b.group == 0 || m.Chat.ID != b.group) {
-		return response{}, nil
+	connect := !private && m.Chat.ID < 0 && strings.EqualFold(strings.TrimSpace(m.Text), "/connect@"+b.username)
+	disconnect := private && strings.EqualFold(strings.TrimSpace(m.Text), "/disconnect")
+	if (connect || disconnect) && !edited && m.From.ID == b.admin {
+		if b.group != 0 {
+			return say("Группа задана вручную через GROUP_ID."), nil
+		}
+		id := m.Chat.ID
+		if disconnect {
+			id = 0
+		}
+		_, err := b.db.Exec("INSERT OR REPLACE INTO settings(key,value) VALUES('group_id',?)", id)
+		if disconnect {
+			return say("Приём из группы отключён. История сохранена."), err
+		}
+		return say("Группа подключена. Стримерам нужно получить доступ через /start в личке. Пример записи в группе\n/add@%s 23:50-00:55 еу", b.username), err
+	}
+	if !private {
+		group := b.group
+		if group == 0 {
+			err := b.db.QueryRow("SELECT coalesce((SELECT value FROM settings WHERE key='group_id'),0)").Scan(&group)
+			if err != nil {
+				return response{}, err
+			}
+		}
+		if group == 0 || group != m.Chat.ID {
+			return response{}, nil
+		}
 	}
 	if b.admin == 0 {
 		if private {
